@@ -2,6 +2,7 @@ import {NextRequest, NextResponse} from "next/server";
 import {db} from "@/lib/db";
 import {clientIp, rateLimiter} from "@/lib/rate-limit";
 import {requireStaff} from "@/lib/auth/require-role";
+import {attributeOptions, CHOICE_ATTRIBUTE_TYPES} from "@/lib/api/attribute-options";
 
 export async function GET(
     req: NextRequest,
@@ -51,6 +52,15 @@ export async function GET(
             }
         });
 
+        // Valeurs déjà employées pour les attributs à choix, que le formulaire produit propose
+        const choiceIds = categoryAttributes
+            .filter(ca => CHOICE_ATTRIBUTE_TYPES.includes(ca.attribute.type))
+            .map(ca => ca.id);
+        const storedValues = choiceIds.length === 0 ? [] : await db.productAttributeValues.findMany({
+            where: {categoryAttributeId: {in: choiceIds}},
+            select: {categoryAttributeId: true, value: true, values: true}
+        });
+
         // Formatage des données pour le frontend
         const formattedAttributes = categoryAttributes.map(ca => ({
             id: ca.id,
@@ -58,7 +68,8 @@ export async function GET(
             name: ca.attribute.name,
             type: ca.attribute.type,
             required: ca.required,
-            displayOrder: ca.displayOrder
+            displayOrder: ca.displayOrder,
+            options: attributeOptions(ca.attribute.type, storedValues.filter(row => row.categoryAttributeId === ca.id))
         }));
 
         const res = NextResponse.json(formattedAttributes, { status: 200 });
