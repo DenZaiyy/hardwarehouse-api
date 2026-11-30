@@ -9,15 +9,15 @@ import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
 import {InputGroup, InputGroupAddon, InputGroupInput, InputGroupText} from "@/components/ui/input-group";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import {AttributeType, Brands, Categories} from "@prisma/client";
+import {Brands, Categories} from "@prisma/client";
 import toast from "react-hot-toast";
 import React, {useEffect, useState} from "react";
-import {Label} from "@/components/ui/label";
 import {Switch} from "@/components/ui/switch";
 import {createProduct, updateProduct} from "@/services/product.service";
 import {productSchema} from "@/lib/validators/productSchema";
 import {Textarea} from "@/components/ui/textarea";
 import ImageUpload from "./image-upload";
+import {AttributeField, CategoryAttribute} from "./attribute-field";
 
 // Fonction d'upload côté client (les File ne peuvent pas être envoyés via Server Actions)
 async function uploadProductImagesClient(
@@ -58,15 +58,6 @@ async function uploadProductImagesClient(
         console.error('[UPLOAD] Error:', error);
         return { success: false, error: "Erreur réseau lors de l'upload" };
     }
-}
-
-type CategoryAttribute = {
-    id: string;
-    attributeId: string;
-    name: string;
-    type: AttributeType;
-    required: boolean;
-    displayOrder: number;
 }
 
 type ProductFormProps = {
@@ -423,68 +414,15 @@ const ProductForm = ({ product, brands, categories, method }: ProductFormProps) 
                         <h3 className="text-lg font-medium">Attributs spécifiques</h3>
                         <div className="space-y-4">
                             {categoryAttributes.map((attribute) => (
-                                <div key={attribute.id} className="w-full">
-                                    <Label htmlFor={`attribute-${attribute.id}`}>
-                                        {attribute.name}
-                                        {attribute.required && <span className="text-red-500 ml-1">*</span>}
-                                    </Label>
-                                    {attribute.type === "TEXT" && (
-                                        <Input
-                                            id={`attribute-${attribute.id}`}
-                                            type="text"
-                                            placeholder={`Entrez ${attribute.name.toLowerCase()}`}
-                                            value={attributeValues[attribute.id] || ""}
-                                            onChange={(e) => setAttributeValues(prev => ({
-                                                ...prev,
-                                                [attribute.id]: e.target.value
-                                            }))}
-                                            className="mt-2"
-                                        />
-                                    )}
-                                    {attribute.type === "NUMBER" && (
-                                        <Input
-                                            id={`attribute-${attribute.id}`}
-                                            type="number"
-                                            placeholder={`Entrez ${attribute.name.toLowerCase()}`}
-                                            value={attributeValues[attribute.id] || ""}
-                                            onChange={(e) => setAttributeValues(prev => ({
-                                                ...prev,
-                                                [attribute.id]: e.target.value
-                                            }))}
-                                            className="mt-2"
-                                        />
-                                    )}
-                                    {attribute.type === "BOOLEAN" && (
-                                        <div className="flex items-center space-x-2 mt-2">
-                                            <Switch
-                                                id={`attribute-${attribute.id}`}
-                                                checked={attributeValues[attribute.id] === "true"}
-                                                onCheckedChange={(checked) => setAttributeValues(prev => ({
-                                                    ...prev,
-                                                    [attribute.id]: checked.toString()
-                                                }))}
-                                            />
-                                        </div>
-                                    )}
-                                    {attribute.type === "SELECT" && (
-                                        <Select
-                                            value={attributeValues[attribute.id] || ""}
-                                            onValueChange={(value) => setAttributeValues(prev => ({
-                                                ...prev,
-                                                [attribute.id]: value
-                                            }))}
-                                        >
-                                            <SelectTrigger className="w-full mt-2">
-                                                <SelectValue placeholder={`Sélectionner ${attribute.name.toLowerCase()}`} />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="option1">Option 1</SelectItem>
-                                                <SelectItem value="option2">Option 2</SelectItem>
-                                                <SelectItem value="option3">Option 3</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    )}
-                                </div>
+                                <AttributeField
+                                    key={attribute.id}
+                                    attribute={attribute}
+                                    value={attributeValues[attribute.id] || ""}
+                                    onChange={(value) => setAttributeValues(prev => ({
+                                        ...prev,
+                                        [attribute.id]: value
+                                    }))}
+                                />
                             ))}
                         </div>
                     </div>
