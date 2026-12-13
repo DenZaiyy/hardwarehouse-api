@@ -20,6 +20,10 @@ export async function GET(req: NextRequest, ctx: RouteContext<'/api/v1/brands/[s
                     name: true,
                     slug: true,
                     price: true,
+                    // Comme la liste d'une catégorie : la boutique affiche le prix remisé sur la même carte produit
+                    promote: true,
+                    discountPrice: true,
+                    discountAmount: true,
                     thumbnail: true,
                     shortDescription: true,
                     category: {
