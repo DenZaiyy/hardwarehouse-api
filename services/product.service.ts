@@ -5,8 +5,8 @@ import {
     ProductInput,
     ProductsWithCategoryAndBrand,
     ProductsWithCategoryAndBrandAndAttributes,
-    ProductsWithStocks
 } from "@/types/types";
+import {ProductStockHistory} from "@/lib/stats/stock-stats";
 import {cookies} from "next/headers";
 import {internalRequestHeaders} from "@/lib/api/internal-request";
 import toast from "react-hot-toast";
@@ -179,7 +179,7 @@ export async function deleteProduct(slug: string): Promise<void> {
     }
 }
 
-export async function getProductStock(id: string): Promise<ProductsWithStocks> {
+export async function getProductStock(id: string): Promise<ProductStockHistory> {
     const cookieHeader = await cookies();
 
     const res = await fetch(
@@ -194,5 +194,5 @@ export async function getProductStock(id: string): Promise<ProductsWithStocks> {
 
     if (!res.ok) throw new Error("Failed to fetch product stocks")
 
-    return res.json();
+    return (await res.json()).data;
 }

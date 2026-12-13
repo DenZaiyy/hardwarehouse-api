@@ -3,71 +3,47 @@ import {clientIp, rateLimiter} from "@/lib/rate-limit";
 import {db} from "@/lib/db";
 import {requireStaff} from "@/lib/auth/require-role";
 import {handleApiError} from "@/lib/api/handle-api-error";
+import {buildDashboardStats} from "@/lib/stats/stock-stats";
 
-type TStockDataItem = {
-    quantity: number;
-    productName: string
-    createdAt: Date
-    updatedAt: Date
-}
+// 31 jours couvrent les 30 jours civils affichés, à toute heure : le premier commence à minuit, heure de Paris
+const MOVEMENTS_WINDOW_MS = 31 * 24 * 60 * 60 * 1000;
 
+// Tableau de bord du back-office : valeur du stock, produits à réapprovisionner, stock par catégorie et mouvements
+// des 30 derniers jours, en agrégats seulement
 export async function GET(req: NextRequest) {
     const { response } = await requireStaff();
     if (response) return response;
 
     try {
-        const ip = clientIp(req);
-        const { success, remaining, reset } = await rateLimiter.limit(ip);
+        const { success, remaining, reset } = await rateLimiter.limit(clientIp(req));
 
         if (!success) {
-            return NextResponse.json(
-                { error: "Trop de demandes" },
-                { status: 429 }
-            );
+            return NextResponse.json({ error: "Trop de demandes" }, { status: 429 });
         }
 
-        const stockItems: TStockDataItem[] = []
+        const now = new Date();
+        const [stocks, activeProducts, movements] = await Promise.all([
+            db.stocks.findMany({
+                select: {
+                    quantity: true,
+                    minQuantity: true,
+                    product: {
+                        select: { slug: true, name: true, price: true, active: true, category: { select: { name: true } } },
+                    },
+                },
+            }),
+            db.products.count({ where: { active: true } }),
+            db.transactions.findMany({
+                where: { createdAt: { gte: new Date(now.getTime() - MOVEMENTS_WINDOW_MS) } },
+                select: { type: true, oldQtt: true, newQtt: true, createdAt: true },
+            }),
+        ]);
 
-        const stocks = await db.stocks.findMany({
-            include: {
-                product: {
-                    select: {
-                        name: true,
-                        price: true
-                    }
-                }
-            }
-        })
-
-        if (!stocks) return NextResponse.json({
-            error: "Aucun stock n'a été trouvé"
-        }, { status: 404 })
-
-        const totalStockValue = stocks.reduce((acc, s) => acc + s.quantity * s.product.price, 0)
-        const totalProductStock = stocks.reduce((acc, s) => acc + s.quantity, 0)
-
-        stocks.forEach((stock) => {
-            stockItems.push({
-                quantity: stock.quantity,
-                productName: stock.product.name,
-                createdAt: stock.createdAt,
-                updatedAt: stock.updatedAt,
-            })
-        })
-
-        if (stockItems.length === 0) return NextResponse.json({error: "Aucune données ont été récupérer"}, { status: 404 })
-
-        const res = NextResponse.json(
-            {
-                totalStockValue: Number((totalStockValue).toFixed(2)),
-                totalProductInStock: totalProductStock,
-                items: stockItems
-            }, {status: 200}
-        )
+        const res = NextResponse.json({ data: buildDashboardStats({ stocks, activeProducts, movements, now }) }, { status: 200 });
         res.headers.set('X-RateLimit-Remaining', remaining.toString());
         res.headers.set('X-RateLimit-Reset', reset.toString());
 
-        return res
+        return res;
     } catch (error) {
         return handleApiError("STATS STOCK", error);
     }

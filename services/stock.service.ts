@@ -1,7 +1,27 @@
 "use server";
 
 import {StocksWithProduct} from "@/types/types";
+import {DashboardStats} from "@/lib/stats/stock-stats";
 import {cookies} from "next/headers";
+
+export async function getStockStats(): Promise<DashboardStats> {
+    const cookieHeader = await cookies();
+
+    const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/stats/stock`,
+        {
+            method: "GET",
+            headers: {
+                Cookie: cookieHeader.toString()
+            },
+            cache: "no-store"
+        }
+    );
+
+    if (!res.ok) throw new Error("Failed to fetch stock statistics");
+
+    return (await res.json()).data;
+}
 
 export async function getStocks(): Promise<StocksWithProduct[]> {
     const cookieHeader = await cookies();
