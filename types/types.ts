@@ -7,7 +7,6 @@ import DiscountsGetPayload = Prisma.DiscountsGetPayload;
 
 export type ProductsWithCategoryAndBrandAndAttributes = ProductsGetPayload<{ include: { category: true; brand: true; productAttributeValues: { include: { categoryAttribute: { include: { attribute: true } } } } } }>
 export type ProductsWithCategoryAndBrand = ProductsGetPayload<{ include: { category: true; brand: true; } }>
-export type ProductsWithStocks = ProductsGetPayload<{ include: { stock: true }}>
 
 // Type pour les données d'entrée de création/mise à jour de produit
 export interface ProductInput {

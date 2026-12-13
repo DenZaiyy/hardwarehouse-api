@@ -1,65 +1,32 @@
 import {NextRequest, NextResponse} from "next/server";
-import {clientIp, rateLimiter} from "@/lib/rate-limit";
 import {db} from "@/lib/db";
 import {requireStaff} from "@/lib/auth/require-role";
 import {handleApiError} from "@/lib/api/handle-api-error";
+import {NotFoundError} from "@/lib/api/errors";
+import {objectIdSchema} from "@/lib/validators/common";
+import {productStockHistory} from "@/lib/stats/stock-stats";
 
-type TStockItems = {
-    quantity: number;
-    createdAt: Date;
-    updatedAt: Date;
-}
-
-export async function GET(req: NextRequest, ctx: RouteContext<'/api/v1/stats/product/[id]'>) {
+// Historique du stock d'un produit pour sa fiche du back-office : un niveau par jour, sans l'auteur ni la commande des
+// mouvements, dont le journal reste réservé à l'administrateur. Lecture légère et appelée à chaque ouverture d'une
+// fiche : comme GET /stocks/[id], elle échappe au compteur de débit partagé, qu'une navigation rapide épuiserait
+export async function GET(_req: NextRequest, ctx: RouteContext<'/api/v1/stats/product/[id]'>) {
     const { response } = await requireStaff();
     if (response) return response;
 
     try {
-        const { id } = await ctx.params;
-        const ip = clientIp(req);
-        const { success, remaining, reset } = await rateLimiter.limit(ip);
-
-        if (!success) {
-            return NextResponse.json(
-                { error: "Trop de demandes" },
-                { status: 429 }
-            );
-        }
+        const id = objectIdSchema.parse((await ctx.params).id);
 
         const product = await db.products.findUnique({
-            where: {
-                id
+            where: { id },
+            select: {
+                stock: { select: { quantity: true, minQuantity: true } },
+                Transactions: { select: { type: true, oldQtt: true, newQtt: true, createdAt: true } },
             },
-            include: {
-                stock: true
-            }
-        })
+        });
 
-        if (!product) return NextResponse.json({
-            error: "Le produit n'a pas été trouvé"
-        }, { status: 404 })
+        if (!product) throw new NotFoundError("Produit");
 
-        const stock: TStockItems = {
-            quantity: product.stock?.quantity || 0,
-            createdAt: product.stock?.createdAt || new Date(),
-            updatedAt: product.stock?.updatedAt || new Date()
-        }
-
-        if (!stock) return NextResponse.json({
-            error: "Le stock du produit n'a pas été trouvé"
-        }, { status: 404 })
-
-
-        const res = NextResponse.json(
-            {
-                quantityInStock: stock.quantity,
-                stock
-            }, { status: 200 }
-        )
-        res.headers.set('X-RateLimit-Remaining', remaining.toString());
-        res.headers.set('X-RateLimit-Reset', reset.toString());
-
-        return res
+        return NextResponse.json({ data: productStockHistory(product.stock, product.Transactions, new Date()) }, { status: 200 });
     } catch (error) {
         return handleApiError("STATS PRODUCT", error);
     }

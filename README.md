@@ -247,8 +247,8 @@ GET    /api/v1/users/[id]/transactions # Get user transactions
 ### Analytics API
 ```
 GET    /api/v1/stats/product       # Product statistics
-GET    /api/v1/stats/product/[id]  # Specific product stats
-GET    /api/v1/stats/stock         # Stock statistics
+GET    /api/v1/stats/product/[id]  # Stock history of a product, one level per day (back-office product page)
+GET    /api/v1/stats/stock         # Dashboard: stock value, restocking alerts, stock per category, 30-day movements
 ```
 
 ### Upload API
