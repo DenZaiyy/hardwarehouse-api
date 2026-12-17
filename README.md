@@ -147,7 +147,8 @@ once, so retries after an outage are safe. The unique index is created by `npm r
 When an order is refunded, the storefront gives its products back with `POST /api/v1/stock-returns`,
 on the same data and with the same token. The API only accepts what left the stock for that order
 (the exit movements carry its reference), so a return cannot inflate a stock: anything else is refused
-with 409 and the storefront alerts an administrator. The stock and its entry movements are written in a
+with 422 (`NOTHING_TO_RETURN`) and the storefront alerts an administrator. A 409 remains a passing write conflict,
+which the storefront retries. The stock and its entry movements are written in a
 single transaction, and a `StockReturns` document with a unique `orderReference` makes the return
 idempotent. Its unique index is created by `npm run db:push` as well.
 

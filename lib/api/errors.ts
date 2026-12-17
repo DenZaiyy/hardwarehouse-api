@@ -39,3 +39,10 @@ export class ConflictError extends ApiError {
         super(message, 409, "CONFLICT");
     }
 }
+
+/** Requête comprise mais refusée par une règle métier : la renvoyer telle quelle échouerait encore. */
+export class UnprocessableError extends ApiError {
+    constructor(message: string, code = "UNPROCESSABLE") {
+        super(message, 422, code);
+    }
+}

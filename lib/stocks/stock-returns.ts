@@ -1,5 +1,5 @@
 import {Prisma} from "@prisma/client";
-import {ConflictError, NotFoundError} from "@/lib/api/errors";
+import {NotFoundError, UnprocessableError} from "@/lib/api/errors";
 import {changeStockQuantity} from "@/lib/stocks/stock-movements";
 
 type DbClient = Prisma.TransactionClient;
@@ -39,7 +39,8 @@ export function returnableLines(exited: StockLine[], lines: StockLine[]): string
  * (référence unique) empêche un second retour, chaque quantité passe par changeStockQuantity (comparaison-échange et
  * mouvement d'entrée rattaché à la commande).
  * @returns le nombre de mouvements écrits
- * @throws ConflictError si le retour ne compense pas une sortie de la commande
+ * @throws UnprocessableError (422, NOTHING_TO_RETURN) si le retour ne compense pas une sortie de la commande. Un 409
+ *   reste un conflit d'écriture passager, que la boutique réessaie.
  */
 export async function recordStockReturn(tx: DbClient, orderReference: string, lines: StockLine[]): Promise<number> {
     // Les sorties de la commande, écrites par POST /api/v1/stock-exits : des mouvements de sortie (type false)
@@ -49,7 +50,7 @@ export async function recordStockReturn(tx: DbClient, orderReference: string, li
         lines,
     );
     if (refusal) {
-        throw new ConflictError(refusal);
+        throw new UnprocessableError(refusal, "NOTHING_TO_RETURN");
     }
 
     await tx.stockReturns.create({data: {orderReference}});
