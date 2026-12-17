@@ -144,6 +144,13 @@ below zero (the whole exit is refused with 409 and the storefront alerts an admi
 the exit is idempotent: a `StockExits` document with a unique `orderReference` records each order
 once, so retries after an outage are safe. The unique index is created by `npm run db:push`.
 
+When an order is refunded, the storefront gives its products back with `POST /api/v1/stock-returns`,
+on the same data and with the same token. The API only accepts what left the stock for that order
+(the exit movements carry its reference), so a return cannot inflate a stock: anything else is refused
+with 409 and the storefront alerts an administrator. The stock and its entry movements are written in a
+single transaction, and a `StockReturns` document with a unique `orderReference` makes the return
+idempotent. Its unique index is created by `npm run db:push` as well.
+
 The movement history cannot be deleted through the API: a wrong movement is corrected by an
 opposite one.
 

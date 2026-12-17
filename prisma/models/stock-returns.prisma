@@ -1,0 +1,8 @@
+// Retour en stock d'une commande remboursée de la boutique. L'index unique sur la référence rend l'enregistrement
+// idempotent : une commande ne revient en stock qu'une fois, même si la boutique réessaie (à créer en base avec
+// `npm run db:push`).
+model StockReturns {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  orderReference String   @unique
+  createdAt      DateTime @default(now())
+}
