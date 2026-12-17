@@ -15,11 +15,12 @@ export interface StockMovementAuthor {
  * - une quantité n'est remplacée que si elle vaut toujours ce que le serveur a lu (comparaison-échange) : une écriture
  *   arrivée entre-temps (sortie de stock d'une commande, autre membre de l'équipe) donne un 409 au lieu d'être écrasée.
  * La quantité affichée et l'historique ne peuvent donc pas diverger. La sortie de stock des commandes de la boutique
- * (POST /api/v1/stock-exits) suit les mêmes règles avec un décrément.
+ * (POST /api/v1/stock-exits) suit les mêmes règles avec un décrément, et leur retour (POST /api/v1/stock-returns) avec
+ * un incrément.
  */
 export async function recordStockMovement(
     tx: DbClient,
-    movement: { productId: string; oldQuantity: number; newQuantity: number },
+    movement: { productId: string; oldQuantity: number; newQuantity: number; orderReference?: string },
     author: StockMovementAuthor,
 ): Promise<Transactions> {
     return tx.transactions.create({
@@ -29,6 +30,8 @@ export async function recordStockMovement(
             newQtt: movement.newQuantity,
             userId: author.userId,
             userFullName: author.userFullName,
+            // Commande de la boutique à l'origine du mouvement, absente pour un mouvement saisi dans le back-office
+            ...(movement.orderReference ? {orderReference: movement.orderReference} : {}),
             product: {connect: {id: movement.productId}},
         },
     });
@@ -36,6 +39,7 @@ export async function recordStockMovement(
 
 /**
  * Remplace la quantité lue par le serveur dans cette transaction et trace le mouvement.
+ * @param orderReference commande de la boutique à l'origine du mouvement, s'il y en a une
  * @returns le mouvement, ou null si la quantité ne change pas
  */
 export async function changeStockQuantity(
@@ -43,6 +47,7 @@ export async function changeStockQuantity(
     stock: { id: string; productId: string; quantity: number },
     newQuantity: number,
     author: StockMovementAuthor,
+    orderReference?: string,
 ): Promise<Transactions | null> {
     const oldQuantity = stock.quantity;
     if (newQuantity === oldQuantity) {
@@ -58,7 +63,7 @@ export async function changeStockQuantity(
         throw new ConflictError("Le stock a été modifié entre-temps : rechargez la page, puis recommencez.");
     }
 
-    return recordStockMovement(tx, {productId: stock.productId, oldQuantity, newQuantity}, author);
+    return recordStockMovement(tx, {productId: stock.productId, oldQuantity, newQuantity, orderReference}, author);
 }
 
 /**

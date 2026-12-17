@@ -31,6 +31,7 @@ const EXPECTED: Record<string, Record<string, Guard>> = {
     "v1/stats/product/[id]": {GET: "équipe"},
     "v1/stats/stock": {GET: "équipe"},
     "v1/stock-exits": {POST: "boutique"},
+    "v1/stock-returns": {POST: "boutique"},
     "v1/stocks": {GET: "équipe", POST: "équipe"},
     "v1/stocks/[id]": {GET: "équipe", PATCH: "équipe", DELETE: "équipe"},
     "v1/transactions": {GET: "admin", POST: "admin"},
