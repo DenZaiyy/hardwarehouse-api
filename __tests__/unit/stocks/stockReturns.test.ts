@@ -5,7 +5,6 @@
 // quantité rendue laisse un mouvement d'entrée rattaché à la commande
 import {describe, expect, test} from '@jest/globals';
 import {Prisma} from "@prisma/client";
-import {ConflictError} from "@/lib/api/errors";
 import {recordStockReturn, returnableLines} from "@/lib/stocks/stock-returns";
 
 type StockRow = { id: string; productId: string; quantity: number };
@@ -101,7 +100,7 @@ describe("recordStockReturn", () => {
     test("refuse le retour d'une commande sans sortie enregistrée, sans rien écrire", async () => {
         const {tx, rows, movements, returns} = fakeDatabase([{id: "stock-a", productId: PRODUCT_A, quantity: 8}], []);
 
-        await expect(recordStockReturn(tx, REFERENCE, [{productId: PRODUCT_A, quantity: 1}])).rejects.toThrow(ConflictError);
+        await expect(recordStockReturn(tx, REFERENCE, [{productId: PRODUCT_A, quantity: 1}])).rejects.toMatchObject({status: 422, code: "NOTHING_TO_RETURN"});
         expect(rows[0].quantity).toBe(8);
         expect(movements).toEqual([]);
         expect(returns).toEqual([]);

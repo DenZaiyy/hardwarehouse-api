@@ -9,7 +9,8 @@ import {stockExitSchema} from "@/lib/validators/stockExitSchema";
 /**
  * Retour en stock d'une commande remboursée, appelé par la boutique de serveur à serveur, symétrique de la sortie de
  * stock (POST /api/v1/stock-exits) et sur les mêmes données :
- * - il ne rend que ce qui est sorti pour cette commande (409 sinon, la boutique alerte un administrateur) ;
+ * - il ne rend que ce qui est sorti pour cette commande (422 NOTHING_TO_RETURN sinon, la boutique alerte un
+ *   administrateur, alors qu'un 409, conflit d'écriture passager, est réessayé) ;
  * - le stock et ses mouvements d'entrée sont écrits dans une seule transaction ;
  * - idempotent : une commande ne revient en stock qu'une fois (index unique sur sa référence).
  */
