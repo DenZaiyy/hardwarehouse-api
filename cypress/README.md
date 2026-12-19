@@ -10,8 +10,22 @@ Suite Cypress couvrant le back-office et le contrat de l'API `/api/v1`.
    Les parcours s'appuient sur des produits, catégories, marques et stocks existants ;
    ils ne créent que les données propres à leur scénario et les suppriment ensuite.
 3. **Les comptes de test Clerk** doivent exister et leurs identifiants être connus de Cypress.
-4. **Upstash Redis doit être joignable** : les routes d'écriture appellent le limiteur
-   de débit avant toute autre logique.
+
+Aucun service externe n'est nécessaire pour la limitation de débit : le limiteur
+(`lib/rate-limit.ts`) garde ses compteurs dans la mémoire du processus Next.js.
+
+### Limiteur de débit en local
+
+Le quota est de 10 requêtes par minute, partagé par toutes les routes qui l'appliquent
+(écritures, téléversements, statistiques, transactions). Sans Nginx devant l'application,
+aucun en-tête `X-Real-IP` n'arrive : tous les appels locaux, ceux de Cypress comme ceux
+des services du back-office, comptent sous la même clé `127.0.0.1`.
+
+- `09-api-security` consomme volontairement ce quota, puis attend la fin de la fenêtre
+  (jusqu'à une minute) avant de rendre la main : la spec suivante, `10-authorization-model`,
+  repart ainsi d'un quota plein.
+- Les compteurs survivent au rechargement à chaud (ils sont rangés sur `globalThis`) ;
+  redémarrer `npm run dev` les remet à zéro.
 
 ## Comptes de test
 
@@ -108,17 +122,13 @@ s'appuient sur le DOM accessible : association `label` / champ, rôles ARIA (`co
 
 ## Limites connues
 
-Trois tests échouent aujourd'hui pour des raisons extérieures à la suite. Ils décrivent
-le comportement attendu et n'ont volontairement pas été alignés sur le comportement actuel.
+Un test échoue aujourd'hui pour une raison extérieure à la suite. Il décrit le
+comportement attendu et n'a volontairement pas été aligné sur le comportement actuel.
 
-1. **`09-api-security` › limitation du débit.** La base Upstash déclarée dans
-   `.env.local` n'existe plus (`ENOTFOUND`). Toute route appelant `rateLimiter.limit()`
-   renvoie alors une 500 au lieu d'appliquer le quota. Le test redeviendra vert dès
-   qu'une base Redis joignable sera configurée. Sont concernées : création de marque,
-   de catégorie, de produit, de stock, les téléversements, et la lecture des transactions.
-2. **`09-api-security` › identifiant mal formé.** `GET /api/v1/discounts/pas-un-object-id`
-   répond 500 : l'erreur Prisma sur un ObjectId invalide n'est pas convertie en erreur
-   métier. La réponse attendue serait 400 ou 404.
-3. **`10-authorization-model` › création d'une marque par un employé.** Même cause que le
-   point 1 : `POST /api/v1/brands` passe par le limiteur de débit. Les quatorze autres
-   tests de cette spec ne dépendent pas de Redis et passent.
+- **`09-api-security` › identifiant mal formé.** `GET /api/v1/discounts/pas-un-object-id`
+  répond 500 : l'erreur Prisma sur un ObjectId invalide n'est pas convertie en erreur
+  métier. La réponse attendue serait 400 ou 404.
+
+Les deux échecs causés par l'ancienne base Upstash disparue (limitation du débit dans
+`09-api-security`, création d'une marque par un employé dans `10-authorization-model`)
+n'ont plus lieu d'être depuis le passage au limiteur en mémoire.
