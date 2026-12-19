@@ -118,6 +118,12 @@ describe("Sécurité de l'API", () => {
     });
 
     describe("Limitation du débit", () => {
+        // Fenêtre du limiteur (lib/rate-limit.ts). Le compteur vit dans le processus
+        // Next.js et, en local, toutes les requêtes partagent la clé 127.0.0.1 : tant
+        // que la fenêtre court, les specs suivantes recevraient elles aussi des 429.
+        const RATE_LIMIT_WINDOW_MS = 60_000;
+        let lastAcceptedAt: number | undefined;
+
         beforeEach(() => {
             cy.signInAsAdmin();
         });
@@ -135,6 +141,7 @@ describe("Sécurité de l'API", () => {
                     body: {name: `Quota E2E ${Date.now()}-${index}`, active: false},
                 }).then((res) => {
                     statuses.push(res.status);
+                    if (res.status !== 429) lastAcceptedAt = Date.now();
                 });
             });
 
@@ -156,6 +163,15 @@ describe("Sécurité de l'API", () => {
                     .forEach((category) => {
                         cy.apiRequest({method: "DELETE", url: `/categories/${category.slug}`});
                     });
+            });
+
+            // Rend le quota avant la spec suivante : une fois la fenêtre écoulée depuis la
+            // dernière requête comptée, plus aucune ne l'est. Sans requête acceptée, le
+            // quota était déjà épuisé avant ce test : on attend une fenêtre entière.
+            cy.then(() => {
+                const elapsed = lastAcceptedAt === undefined ? 0 : Date.now() - lastAcceptedAt;
+                cy.log("Attente de la fin de la fenêtre du limiteur de débit");
+                cy.wait(Math.max(RATE_LIMIT_WINDOW_MS - elapsed, 0) + 1_000);
             });
         });
     });
