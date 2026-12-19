@@ -21,10 +21,9 @@ Le quota est de 10 requêtes par minute, partagé par toutes les routes qui l'ap
 aucun en-tête `X-Real-IP` n'arrive : tous les appels locaux, ceux de Cypress comme ceux
 des services du back-office, comptent sous la même clé `127.0.0.1`.
 
-- `09-api-security` consomme volontairement ce quota en fin de fichier. Une spec
-  d'écriture lancée dans la minute qui suit peut donc recevoir des 429 sans rapport
-  avec elle. C'est le cas de `10-authorization-model` (création d'une marque par un
-  employé) lors d'une exécution complète, où elle suit immédiatement `09`.
+- `09-api-security` consomme volontairement ce quota, puis attend la fin de la fenêtre
+  (jusqu'à une minute) avant de rendre la main : la spec suivante, `10-authorization-model`,
+  repart ainsi d'un quota plein.
 - Les compteurs survivent au rechargement à chaud (ils sont rangés sur `globalThis`) ;
   redémarrer `npm run dev` les remet à zéro.
 
@@ -132,5 +131,4 @@ comportement attendu et n'a volontairement pas été aligné sur le comportement
 
 Les deux échecs causés par l'ancienne base Upstash disparue (limitation du débit dans
 `09-api-security`, création d'une marque par un employé dans `10-authorization-model`)
-n'ont plus lieu d'être depuis le passage au limiteur en mémoire. Le second reste sensible
-à l'ordre d'exécution, voir [Limiteur de débit en local](#limiteur-de-débit-en-local).
+n'ont plus lieu d'être depuis le passage au limiteur en mémoire.
